@@ -15,12 +15,13 @@
   "scripts": {
     "dev": "vite",
     "dev:local": "powershell -ExecutionPolicy Bypass -File ./scripts/dev-local.ps1",
-    "build": "vite build && npm run build:electron",
+    "build": "npm run build:ocr && vite build && npm run build:electron",
+    "build:ocr": "node scripts/build-ocr.mjs",
     "build:riven-prefs": "node scripts/build-riven-preferences.mjs",
     "build:electron": "esbuild electron/main.ts electron/preload.ts --bundle --platform=node --external:electron --external:tesseract.js --external:electron-updater --external:sharp --outdir=dist-electron --format=cjs --out-extension:.js=.cjs",
     "preview": "vite preview",
     "electron:dev": "concurrently -k \"vite\" \"wait-on http://127.0.0.1:5173 && npm run build:electron && electron .\"",
-    "start": "npm run electron:dev",
+    "start": "npm run build:ocr && npm run electron:dev",
     "lfg:serve": "node lfg-api/boot.mjs",
     "dist": "npm run build && electron-builder --win -c.win.signAndEditExecutable=false",
     "dist:dir": "npm run build && electron-builder --win --dir -c.win.signAndEditExecutable=false",
@@ -67,6 +68,11 @@
       "package.json"
     ],
     "extraResources": [
+      {
+        "from": "dist-native",
+        "to": ".",
+        "filter": ["everything-warframe-ocr", "everything-warframe-ocr.exe"]
+      },
       {
         "from": "resources",
         "to": "resources",

@@ -21,6 +21,8 @@ $excludeDirs = @(
   'node_modules',
   'dist',
   'dist-electron',
+  'dist-native',
+  'target',
   'release',
   '.git',
   '.vite',

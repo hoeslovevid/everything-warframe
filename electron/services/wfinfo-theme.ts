@@ -63,6 +63,14 @@ const THEME_COLORS: Record<WfThemeId, { primary: Rgb; secondary: Rgb }> = {
 
 const THEME_IDS = WF_THEME_IDS
 
+/** Color data for the native preparation worker, shared with the JS masks. */
+export function relicThemeMask(theme: WfThemeId) {
+  if (theme === 'Equinox') return { kind: 3 } as const
+  if (theme === 'Stalker') return { kind: 4 } as const
+  if (theme === 'HighContrast') return { kind: 5 } as const
+  return { kind: 2, colors: THEME_COLORS[theme], tolerance: theme === 'Legacy' ? 90 : 55 } as const
+}
+
 function rgbDist(a: Rgb, b: Rgb): number {
   return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2])
 }

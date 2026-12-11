@@ -134,13 +134,13 @@ export function rivenCardStatsRegion(card: CaptureRegion): CaptureRegion {
  */
 export const RIVEN_CARD_LINE_BANDS = {
   /** Full name + stats panel (primary Tess SINGLE_BLOCK pass). Skip upper art. */
-  panel: { top: 0.68, height: 0.28 },
+  panel: { top: 0.68, height: 0.31 },
   name: { top: 0.7, height: 0.07 },
   stats: [
     { top: 0.76, height: 0.05 },
     { top: 0.81, height: 0.05 },
     { top: 0.86, height: 0.05 },
-    { top: 0.91, height: 0.05 },
+    { top: 0.91, height: 0.08 },
   ],
 } as const
 

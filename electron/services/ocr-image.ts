@@ -1,25 +1,51 @@
 import { createRequire } from 'node:module'
 import { filterRelicPixels, filterRivenPixels, type WfThemeId } from './wfinfo-theme'
 import { findRelicTextBand } from '../../shared/ocr-quality'
+import { prepareNativeOcr } from './native-ocr'
 
-export type OcrPixels = { data: Uint8Array; width: number; height: number }
+export type OcrPixels = { data: Uint8Array; width: number; height: number; channelOrder?: 'rgba' | 'bgra' }
+type Preparation = { mode: 'relic' | 'riven'; filtered: boolean; theme?: WfThemeId | null; targetWidth: number }
+export type PreparedOcr = { image: Buffer; backend: 'rust' | 'legacy' }
 const nodeRequire = createRequire(__filename)
 
-/** The live scanner and offline replay use exactly the same mask and resampling. */
-export async function prepareOcrPixels(source: OcrPixels, opts: {
-  mode: 'relic' | 'riven'; filtered: boolean; theme?: WfThemeId | null; targetWidth: number
-}): Promise<Buffer> {
-  const sharp = nodeRequire('sharp') as typeof import('sharp')
+/** Used by the live scanner and offline replay. */
+export async function prepareOcrPixels(source: OcrPixels, opts: Preparation): Promise<PreparedOcr> {
+  const useMask = opts.filtered && (opts.mode === 'riven' || Boolean(opts.theme))
+  if (opts.mode === 'riven') {
+    const { width, height } = source
+    const pgm = useMask ? await prepareNativeOcr(source, 'riven', opts.targetWidth) : null
+    if (pgm) {
+      const header = Buffer.from('P5\n' + width + ' ' + height + '\n255\n')
+      if (pgm.length === header.length + width * height && pgm.subarray(0, header.length).equals(header)) {
+        const image = await renderWithSharp(pgm.subarray(header.length), 1, width, height, opts, true)
+        return { image, backend: 'rust' }
+      }
+    }
+  } else {
+    const image = await prepareNativeOcr(source, useMask ? 'relic' : 'contrast', opts.targetWidth, opts.theme)
+    if (image) return { image, backend: 'rust' }
+  }
+  return { image: await prepareLegacyOcrPixels(source, opts), backend: 'legacy' }
+}
+
+async function prepareLegacyOcrPixels(source: OcrPixels, opts: Preparation): Promise<Buffer> {
   let data: Buffer = Buffer.from(source.data)
   const { width, height } = source
   const useMask = opts.filtered && (opts.mode === 'riven' || Boolean(opts.theme))
-  if (useMask) {
-    // Electron supplies BGRA; the common preparation interface accepts RGBA.
+  const bgra = source.channelOrder === 'bgra'
+  if (useMask !== bgra) {
     for (let i = 0; i < data.length; i += 4) [data[i], data[i + 2]] = [data[i + 2], data[i]]
+  }
+  if (useMask) {
     data = opts.mode === 'riven' ? filterRivenPixels(data, width, height)
       : filterRelicPixels(data, width, height, opts.theme!)
   }
-  let image = sharp(data, { raw: { width, height, channels: 4 } })
+  return renderWithSharp(data, 4, width, height, opts, useMask)
+}
+
+async function renderWithSharp(data: Buffer, channels: 1 | 4, width: number, height: number, opts: Preparation, useMask: boolean) {
+  const sharp = nodeRequire('sharp') as typeof import('sharp')
+  let image = sharp(data, { raw: { width, height, channels } })
   if (opts.mode === 'relic' && useMask) {
     const band = findRelicTextBand(data, width, height)
     if (band) image = image.extract({ left: 0, top: band.top, width, height: band.height })

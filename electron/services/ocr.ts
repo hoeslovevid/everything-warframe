@@ -1,4 +1,5 @@
-import { prepareOcrPixels } from './ocr-image'
+import { prepareOcrPixels, type OcrPixels } from './ocr-image'
+import { closeNativeOcr, prepareNativeOcr } from './native-ocr'
 /**
  * WFInfo-style OCR: theme/lavender text isolation → tiny crops → Tesseract
  * (PSM.SINGLE_LINE) → closed-vocab match in relic-scanner / riven-grader.
@@ -12,7 +13,7 @@ import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { app, nativeImage } from 'electron'
 import { createWorker, PSM, Worker } from 'tesseract.js'
-import { filterRelicTextPng, filterRivenTextPng, type WfThemeId } from './wfinfo-theme'
+import { filterRelicTextPng, filterRivenPixels, filterRivenTextPng, type WfThemeId } from './wfinfo-theme'
 import { RIVEN_CARD_LINE_BANDS } from '../../shared/captureGeometry'
 import { preferReading, findTextRows, isCompleteRiven, type TextReading } from '../../shared/ocr-quality'
 import { parseRivenOcr } from './riven-grader'
@@ -212,49 +213,18 @@ function nativeContrastPrep(png: Buffer, opts: { scale: number; harsh?: boolean 
   return out.resize({ width: tw, height: th, quality: 'best' }).toPNG()
 }
 
-function electronPngToRgba(png: Buffer): {
-  data: Uint8Array
-  width: number
-  height: number
-} | null {
-  try {
-    const img = nativeImage.createFromBuffer(png)
-    const { width, height } = img.getSize()
-    if (width < 2 || height < 2) return null
-    const bgra = Buffer.from(img.toBitmap())
-    const rgba = new Uint8Array(width * height * 4)
-    for (let i = 0, j = 0; i + 3 < bgra.length; i += 4, j += 4) {
-      rgba[j] = bgra[i + 2]
-      rgba[j + 1] = bgra[i + 1]
-      rgba[j + 2] = bgra[i]
-      rgba[j + 3] = bgra[i + 3]
-    }
-    return { data: rgba, width, height }
-  } catch {
-    return null
-  }
+function bitmapPixels(image: Electron.NativeImage): OcrPixels | null {
+  const { width, height } = image.getSize()
+  if (width < 2 || height < 2) return null
+  return { data: image.toBitmap(), width, height, channelOrder: 'bgra' }
 }
 
-/** PNG prep for Tesseract relic name crops (black text on white). */
-async function prepareRelicPng(png: Buffer, scale: number, theme?: WfThemeId | null, useFilter = true): Promise<Buffer> {
+async function prepareRelicImage(pixels: OcrPixels, png: Buffer, theme: WfThemeId | null | undefined, useFilter: boolean): Promise<Buffer> {
   try {
-    const pixels = electronPngToRgba(png)
-    if (!pixels) return png
-    return await prepareOcrPixels(pixels, { mode: 'relic', filtered: useFilter, theme, targetWidth: Math.round(pixels.width * scale) })
+    return (await prepareOcrPixels(pixels, { mode: 'relic', filtered: useFilter, theme, targetWidth: pixels.width * 2 })).image
   } catch {
     const source = useFilter && theme ? filterRelicTextPng(png, theme) : png
-    return nativeContrastPrep(source, { scale, harsh: true })
-  }
-}
-
-async function prepareRivenLinePng(png: Buffer, targetWidth = 900, useFilter = true): Promise<Buffer> {
-  try {
-    const pixels = electronPngToRgba(png)
-    if (!pixels) return png
-    return await prepareOcrPixels(pixels, { mode: 'riven', filtered: useFilter, targetWidth })
-  } catch {
-    const source = useFilter ? filterRivenTextPng(png) : png
-    return nativeContrastPrep(source, { scale: 3, harsh: true })
+    return nativeContrastPrep(source, { scale: 2, harsh: true })
   }
 }
 
@@ -280,18 +250,17 @@ function mergeRivenPasses(passes: string[][]): string {
   for (const lines of passes) {
     const text = lines.join('\n').trim()
     const roll = parseRivenOcr(text, 'current')
-    const score = roll.stats.length * 10 + Number(isCompleteRiven(roll)) * 5 + Number(roll.weapon !== 'Unknown Riven')
+    const score = roll.stats.length * 10 + Number(isCompleteRiven(roll)) * 50 + Number(roll.weapon !== 'Unknown Riven')
     if (score > bestScore) { best = text; bestScore = score }
   }
   return best
 }
 
-function trimRivenCardLetterbox(png: Buffer): Buffer {
+function trimRivenCardLetterbox(img: Electron.NativeImage): Electron.NativeImage {
   try {
-    const img = nativeImage.createFromBuffer(png)
     const { width: w, height: h } = img.getSize()
-    if (w < 40 || h < 40) return png
-    const bitmap = Buffer.from(img.toBitmap())
+    if (w < 40 || h < 40) return img
+    const bitmap = img.toBitmap()
     const rowDark = (y: number) => {
       let dark = 0
       let n = 0
@@ -308,23 +277,21 @@ function trimRivenCardLetterbox(png: Buffer): Buffer {
     while (top < h * 0.15 && rowDark(top)) top += Math.max(1, Math.floor(h / 200))
     let bot = h - 1
     while (bot > h * 0.85 && rowDark(bot)) bot -= Math.max(1, Math.floor(h / 200))
-    if (top < h * 0.025 && h - 1 - bot < h * 0.025) return png
-    if (bot - top < h * 0.6) return png
-    const out = img.crop({ x: 0, y: top, width: w, height: bot - top + 1 }).toPNG()
-    return out?.length ? out : png
+    if (top < h * 0.025 && h - 1 - bot < h * 0.025) return img
+    if (bot - top < h * 0.6) return img
+    const crop = img.crop({ x: 0, y: top, width: w, height: bot - top + 1 })
+    return crop.isEmpty() ? img : crop
   } catch {
-    return png
+    return img
   }
 }
 
-async function cropRivenBand(
-  png: Buffer,
+function cropRivenBand(
+  img: Electron.NativeImage,
   band: { top: number; height: number },
   dy = 0,
-): Promise<Buffer | null> {
+): Electron.NativeImage | null {
   try {
-    const trimmed = trimRivenCardLetterbox(png)
-    const img = nativeImage.createFromBuffer(trimmed)
     const { width: w, height: h } = img.getSize()
     if (w <= 40 || h <= 40) return null
     // Inset past the purple crystal frame on both sides.
@@ -345,11 +312,7 @@ async function cropRivenBand(
     })
     const { width: cw, height: ch } = crop.getSize()
     if (cw < 48 || ch < 12) return null
-    const out = crop.toPNG()
-    if (out?.length && out.length > 64) return out
-    return nativeImage
-      .createFromBitmap(Buffer.from(crop.toBitmap()), { width: cw, height: ch })
-      .toPNG()
+    return crop
   } catch (err) {
     console.warn(
       '[Everything Warframe] Riven line crop failed',
@@ -360,12 +323,23 @@ async function cropRivenBand(
 }
 
 async function ocrRivenCrop(
-  png: Buffer,
-  opts?: { filter?: boolean; psm?: PSM },
-): Promise<string> {
-  const useFilter = opts?.filter !== false
-  const psm = opts?.psm ?? PSM.SINGLE_LINE
-  const prepared = await prepareRivenLinePng(png, psm === PSM.SINGLE_LINE ? 720 : 1000, useFilter)
+  image: Electron.NativeImage,
+  psm: PSM,
+  filter: 'mask' | 'contrast' | 'adaptive' = 'mask',
+): Promise<TextReading> {
+  const pixels = bitmapPixels(image)
+  if (!pixels) return { text: '', confidence: 0 }
+  const targetWidth = psm === PSM.SINGLE_LINE ? 720 : 1000
+  let prepared: Buffer | null
+  try {
+    prepared = filter === 'adaptive'
+      ? await prepareNativeOcr(pixels, 'adaptive', targetWidth)
+      : (await prepareOcrPixels(pixels, { mode: 'riven', filtered: filter === 'mask', targetWidth })).image
+  } catch {
+    const png = image.toPNG()
+    prepared = nativeContrastPrep(filter === 'mask' ? filterRivenTextPng(png) : png, { scale: 3, harsh: true })
+  }
+  if (!prepared) return { text: '', confidence: 0 }
   return withTessSlot(async (w) => {
     await w.setParameters({
       tessedit_char_whitelist: RIVEN_WHITELIST,
@@ -373,109 +347,71 @@ async function ocrRivenCrop(
       user_defined_dpi: '300',
     })
     const result = await readPrepared(w, prepared, `riven:${psm}`)
-    const raw = result.text
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean)
-    if (psm !== PSM.SINGLE_LINE) {
-      return filterRivenLines(raw).join('\n')
-    }
-    return raw.join(' ').replace(/\s+/g, ' ').trim()
+    const text = psm === PSM.SINGLE_LINE
+      ? result.text.replace(/\s+/g, ' ').trim()
+      : filterRivenLines(result.text.split(/\r?\n/).map((line) => line.trim())).join('\n')
+    return { text, confidence: result.confidence }
   })
 }
 
-async function ocrSingleLine(
+async function ocrRelicCrop(
   png: Buffer,
-  mode: 'relic' | 'riven',
   theme?: WfThemeId | null,
-  opts?: { rivenFilter?: boolean; relicFilter?: boolean; psm?: PSM },
+  opts?: { unfiltered?: boolean; multiline?: boolean; adaptive?: boolean },
 ): Promise<string> {
-  if (mode === 'relic') {
-    try {
-      const img = nativeImage.createFromBuffer(png)
-      const { width, height } = img.getSize()
-      if (width < 24 || height < 8) return ''
-    } catch {
-      return ''
-    }
-    const useFilter = opts?.relicFilter !== false
-    const prepared = await prepareRelicPng(png, 2.0, theme, useFilter)
-    return withTessSlot(async (w) => {
-      await w.setParameters({
-        tessedit_char_whitelist: RELIC_WHITELIST,
-        tessedit_pageseg_mode: opts?.psm ?? PSM.SINGLE_LINE,
-        user_defined_dpi: '300',
-      })
-      let result = await readPrepared(w, prepared, `relic:${opts?.psm ?? PSM.SINGLE_LINE}`)
-      if (useFilter && theme && result.confidence < 65) {
-        const alternate = await prepareRelicPng(png, 2, theme, false)
-        result = preferReading(result, await readPrepared(w, alternate, `relic:${opts?.psm ?? PSM.SINGLE_LINE}`))
-      }
-      return result.text
-        .split(/\r?\n/)
-        .map((l) => l.trim())
-        .filter(Boolean)
-        .join(' ')
-        .replace(/\s+/g, ' ')
-        .trim()
+  const pixels = bitmapPixels(nativeImage.createFromBuffer(png))
+  if (!pixels || pixels.width < 24 || pixels.height < 8) return ''
+  const useFilter = !opts?.unfiltered && !opts?.adaptive
+  const psm = opts?.multiline ? PSM.SINGLE_BLOCK : PSM.SINGLE_LINE
+  const prepared = opts?.adaptive
+    ? await prepareNativeOcr(pixels, 'adaptive', pixels.width * 2)
+    : await prepareRelicImage(pixels, png, theme, useFilter)
+  if (!prepared) return ''
+  return withTessSlot(async (worker) => {
+    await worker.setParameters({
+      tessedit_char_whitelist: RELIC_WHITELIST,
+      tessedit_pageseg_mode: psm,
+      user_defined_dpi: '300',
     })
-  }
-  let text = await ocrRivenCrop(png, {
-    filter: opts?.rivenFilter !== false,
-    psm: PSM.SINGLE_LINE,
+    const key = 'relic:' + psm
+    let result = await readPrepared(worker, prepared, key)
+    if (useFilter && theme && result.confidence < 65) {
+      const alternate = await prepareRelicImage(pixels, png, theme, false)
+      result = preferReading(result, await readPrepared(worker, alternate, key))
+    }
+    return result.text.replace(/\s+/g, ' ').trim()
   })
-  if (!text || (text.length < 4 && !/\d/.test(text))) {
-    text = await ocrRivenCrop(png, { filter: false, psm: PSM.SINGLE_LINE })
-  }
-  return text
 }
 
-async function ocrRivenPanel(png: Buffer, dy = 0): Promise<string[]> {
-  const panelCrop = await cropRivenBand(png, RIVEN_PANEL_BAND, dy)
-  if (!panelCrop) return []
+async function readRivenPanel(
+  panel: Electron.NativeImage | null, psm: PSM, filter: 'mask' | 'contrast' | 'adaptive' = 'mask',
+): Promise<{ lines: string[]; confidence: number }> {
+  if (!panel) return { lines: [], confidence: 0 }
   try {
-    const block = await ocrRivenCrop(panelCrop, { filter: true, psm: PSM.SINGLE_BLOCK })
-    return filterRivenLines(block.split(/\n/).map((l) => l.trim()).filter(Boolean))
+    const result = await ocrRivenCrop(panel, psm, filter)
+    return { lines: result.text.split('\n').filter(Boolean), confidence: result.confidence }
   } catch {
-    return []
-  }
-}
-
-async function ocrRivenPanelUnfiltered(png: Buffer, dy = 0): Promise<string[]> {
-  const panelCrop = await cropRivenBand(png, RIVEN_PANEL_BAND, dy)
-  if (!panelCrop) return []
-  try {
-    const block = await ocrRivenCrop(panelCrop, { filter: false, psm: PSM.SINGLE_BLOCK })
-    return filterRivenLines(block.split(/\n/).map((l) => l.trim()).filter(Boolean))
-  } catch {
-    return []
+    return { lines: [], confidence: 0 }
   }
 }
 
 /** Per-line slices — only when the panel pass is weak. */
-async function ocrRivenLineSlices(png: Buffer, dy = 0): Promise<string[]> {
-  const lineBands: Array<{ top: number; height: number }> = [
-    RIVEN_NAME_BAND,
-    ...RIVEN_STAT_BANDS,
-  ]
-  let crops: Array<Buffer | null> = []
-  const panel = await cropRivenBand(png, RIVEN_PANEL_BAND, dy)
+async function ocrRivenLineSlices(card: Electron.NativeImage, panel: Electron.NativeImage | null, dy: number): Promise<string[]> {
+  let crops: Array<Electron.NativeImage | null> = []
   if (panel) {
-    const image = nativeImage.createFromBuffer(panel)
-    const mask = nativeImage.createFromBuffer(filterRivenTextPng(panel))
-    const { width, height } = mask.getSize()
-    const rows = findTextRows(mask.toBitmap(), width, height)
+    const { width, height } = panel.getSize()
+    const mask = filterRivenPixels(panel.toBitmap(), width, height)
+    const rows = findTextRows(mask, width, height)
     if (rows.length >= 2 && rows.length <= 9) {
-      crops = rows.map((row) => image.crop({ x: 0, y: row.top, width, height: row.height }).toPNG())
+      crops = rows.map((row) => panel.crop({ x: 0, y: row.top, width, height: row.height }))
     }
   }
-  if (!crops.length) crops = await Promise.all(lineBands.map((b) => cropRivenBand(png, b, dy)))
+  if (!crops.length) crops = [RIVEN_NAME_BAND, ...RIVEN_STAT_BANDS].map((band) => cropRivenBand(card, band, dy))
   const texts = await Promise.all(
     crops.map(async (crop) => {
       if (!crop) return ''
       try {
-        // One filtered pass only — no per-line unfiltered salvage (too slow).
-        return await ocrRivenCrop(crop, { filter: true, psm: PSM.SINGLE_LINE })
+        return (await ocrRivenCrop(crop, PSM.SINGLE_LINE)).text
       } catch {
         return ''
       }
@@ -488,29 +424,32 @@ async function ocrRivenLineSlices(png: Buffer, dy = 0): Promise<string[]> {
  * Progressive OCR: 1 panel → optional unfiltered → optional line slices.
  * Avoids the old 10–12 Tess calls per card on every scan.
  */
-async function ocrRivenCardLines(png: Buffer, dy = 0): Promise<string[]> {
-  let lines = await ocrRivenPanel(png, dy)
-  if (completeRivenLines(lines)) return lines
+async function ocrRivenCardLines(card: Electron.NativeImage, original: Electron.NativeImage, dy = 0): Promise<string[]> {
+  const panel = cropRivenBand(card, RIVEN_PANEL_BAND, dy)
+  const primary = await readRivenPanel(panel, PSM.SINGLE_BLOCK)
+  let lines = primary.lines
+  const roll = parseRivenOcr(lines.join('\n'), 'current')
+  // A plausible set of two or three stats can still be missing a fourth line.
+  if (isCompleteRiven(roll) && (roll.stats.length === 4 || primary.confidence >= 75)) return lines
 
   // A broad sparse pass locates text when custom capture boxes include extra art,
   // or UI scale moves the card text outside the standard line bands.
-  const broad = await cropRivenBand(png, { top: .52, height: .47 }, dy)
-  if (broad) {
-    const sparse = filterRivenLines((await ocrRivenCrop(broad, { filter: true, psm: PSM.SPARSE_TEXT })).split('\n'))
-    lines = mergeRivenPasses([lines, sparse]).split('\n').filter(Boolean)
-    if (completeRivenLines(lines)) return lines
-  }
-
-  const unfiltered = await ocrRivenPanelUnfiltered(png, dy)
-  lines = filterRivenLines(
-    mergeRivenPasses([lines, unfiltered]).split(/\n/).filter(Boolean),
-  )
+  const broad = cropRivenBand(original, { top: .52, height: .47 }, dy)
+  const sparse = await readRivenPanel(broad, PSM.SPARSE_TEXT)
+  const readings = sparse.confidence > primary.confidence ? [sparse.lines, lines] : [lines, sparse.lines]
+  lines = mergeRivenPasses(readings).split('\n').filter(Boolean)
   if (completeRivenLines(lines)) return lines
 
-  const sliced = await ocrRivenLineSlices(png, dy)
-  return filterRivenLines(
-    mergeRivenPasses([lines, sliced]).split(/\n/).filter(Boolean),
-  )
+  const unfiltered = await readRivenPanel(panel, PSM.SINGLE_BLOCK, 'contrast')
+  lines = mergeRivenPasses([lines, unfiltered.lines]).split('\n').filter(Boolean)
+  if (completeRivenLines(lines)) return lines
+
+  const sliced = await ocrRivenLineSlices(card, panel, dy)
+  lines = mergeRivenPasses([lines, sliced]).split('\n').filter(Boolean)
+  if (completeRivenLines(lines)) return lines
+
+  const adaptive = await readRivenPanel(panel, PSM.SINGLE_BLOCK, 'adaptive')
+  return mergeRivenPasses([lines, adaptive.lines]).split('\n').filter(Boolean)
 }
 
 /**
@@ -520,20 +459,16 @@ async function ocrRivenCardLines(png: Buffer, dy = 0): Promise<string[]> {
 export async function recognizeRewardNames(
   images: Buffer[],
   theme?: WfThemeId | null,
-  opts?: { unfiltered?: boolean; multiline?: boolean },
+  opts?: { unfiltered?: boolean; multiline?: boolean; adaptive?: boolean },
 ): Promise<string[]> {
   return withOcrPriority(async () => {
     await loadTessPool()
     return Promise.all(
       images.map(async (png) => {
         try {
-          let text = await ocrSingleLine(png, 'relic', theme, {
-            relicFilter: !opts?.unfiltered,
-            psm: opts?.multiline ? PSM.SINGLE_BLOCK : PSM.SINGLE_LINE,
-          })
-          // Theme mis-detect / dim glyphs — one unfiltered pass like riven salvage.
-          if (!text || text.replace(/\s/g, '').length < 4) {
-            const alt = await ocrSingleLine(png, 'relic', theme, { relicFilter: false })
+          let text = await ocrRelicCrop(png, theme, opts)
+          if (!opts?.adaptive && (theme || opts?.multiline) && text.replace(/\s/g, '').length < 4) {
+            const alt = await ocrRelicCrop(png, theme, { unfiltered: true })
             if ((alt || '').length > (text || '').length) text = alt
           }
           return text
@@ -557,7 +492,8 @@ export async function recognizeRivenStatsFast(images: Buffer[]): Promise<string[
     await loadTessPool()
     return Promise.all(
       images.map(async (png) => {
-        const lines = await ocrRivenCardLines(png, 0)
+        const original = nativeImage.createFromBuffer(png)
+        const lines = await ocrRivenCardLines(trimRivenCardLetterbox(original), original)
         return lines.join('\n')
       }),
     )
@@ -575,12 +511,14 @@ export async function recognizeRivenBlocks(
     await loadTessPool()
     return Promise.all(
       images.map(async (png) => {
-        const primary = await ocrRivenCardLines(png, 0)
+        const original = nativeImage.createFromBuffer(png)
+        const card = trimRivenCardLetterbox(original)
+        const primary = await ocrRivenCardLines(card, original)
         if (!opts?.deep || completeRivenLines(primary)) {
           return primary.join('\n')
         }
         // One vertical nudge only (not ± both + full cascade).
-        const nudged = await ocrRivenCardLines(png, -0.025)
+        const nudged = await ocrRivenCardLines(card, original, -0.025)
         return mergeRivenPasses([primary, nudged])
       }),
     )
@@ -602,8 +540,13 @@ function tinyWarmupPng(): Buffer {
 }
 
 async function runWarmup(): Promise<void> {
-  const pool = await loadTessPool()
-  const warm = tinyWarmupPng()
+  const png = tinyWarmupPng()
+  const pixels = bitmapPixels(nativeImage.createFromBuffer(png))
+  const [pool, prepared] = await Promise.all([
+    loadTessPool(),
+    pixels ? prepareNativeOcr(pixels, 'contrast', pixels.width) : null,
+  ])
+  const warm = prepared ?? png
   await Promise.all(
       pool.map(async () => {
         await withTessSlot(async (worker) => {
@@ -625,6 +568,7 @@ export function warmupOcr(): Promise<void> {
 
 export async function shutdownOcr(): Promise<void> {
   shuttingDown = true
+  closeNativeOcr()
   if (tessLoading) await tessLoading.catch(() => {})
   const workers = [...tessPool]
   tessPool = []

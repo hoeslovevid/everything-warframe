@@ -179,6 +179,7 @@ function scrubOcr(s: string) {
     .replace(/Punch\s*Thr(?:ough)?/gi, 'Punch Through')
     .replace(/\bImpast\b|\b1mpact\b|\blmpact\b|\bMlmpact\b|\bNImpact\b|\b入Impact\b/gi, 'Impact')
     .replace(/\bImpact\b/gi, 'Impact')
+    .replace(/\b(?:m{1,2}\s+)?mpact\b/gi, 'Impact')
     // Reload Speed OCR slips: Re100d / Be9ed / Rd0a2 / Spehed
     .replace(/\bRe\d*d\s*Spe+[d]?/gi, 'Reload Speed')
     .replace(/\bBe\d*ed\s*Spe+[d]?/gi, 'Reload Speed')
@@ -526,6 +527,8 @@ function extractStatsFromBlob(ocrText: string): RivenStatLine[] {
       const nameEnd = idx + alias.length
       from = idx + 1
       if (overlaps(idx, nameEnd)) continue
+      // A bad read of the faction name must not turn a multiplier into base damage.
+      if (canon === 'damage' && /^\s+to\b/.test(lower.slice(nameEnd))) continue
       // Slide crit must actually say "slide" — never treat plain Critical Chance as slide.
       if (canon === 'slide critical chance' && !/\bslide\b/.test(lower.slice(Math.max(0, idx - 6), nameEnd))) {
         continue
@@ -541,6 +544,9 @@ function extractStatsFromBlob(ocrText: string): RivenStatLine[] {
       // Real faction mults are "x1.5 Damage to …"; other % stats often OCR as x-confused.
       // Avoid \b before x — OCR often glues punctuation: ")x1.64" / "*x1.5".
       const xToken = left.match(/[x×]\s*(\d+[.,]\d+)\s*$/i)
+        ?? (isFactionDamageCanon(canon) && alias.startsWith('damage to ')
+          ? left.match(/(?:^|\s)([0-3][.,]\d{1,3})\s*$/)
+          : null)
       if (xToken) {
         const n = Number(String(xToken[1]).replace(',', '.'))
         const resolved = resolveXToken(n, canon)
@@ -625,6 +631,7 @@ function extractStatsFromBlob(ocrText: string): RivenStatLine[] {
           : matchStat(namePart)
       if (!hit) continue
       if (stats.some((s) => s.name === hit.canon)) continue
+      if (isFactionDamageCanon(hit.canon) && !/^damage\s+to\s+/i.test(namePart)) continue
       const stat = buildStatLine(
         valueRaw,
         percent || (hit.meta.unit === '%' ? '%' : ''),

@@ -2,6 +2,18 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { parseRivenOcr, recommendRolls } from '../electron/services/riven-grader'
 
+test('a faction multiplier with a missing x keeps its own value and sign', () => {
+  const roll = parseRivenOcr('Vectis Visilis\n+249% Damage\n+81.3% Zoom\n21a\n0.75 Damage to Infested', 'current')
+  assert.equal(roll.stats.find((stat) => stat.name === 'damage to infested')?.value, -25)
+  assert.equal(roll.stats.find((stat) => stat.name === 'zoom')?.value, 81.3)
+})
+
+test('an unreadable faction name cannot create a base damage stat', () => {
+  const roll = parseRivenOcr('Vectis Argitron\nx1.61 Damage to Grineer\nx1.58 Damage to 5\n-78% Critical Chance', 'current')
+  assert.equal(roll.stats.some((stat) => stat.name === 'damage'), false)
+  assert.equal(roll.stats.find((stat) => stat.name === 'damage to grineer')?.value, 61)
+})
+
 test('real Vectis debug card retains all three elemental and critical values', () => {
   const roll = parseRivenOcr('Vectis Acri-ignitox\n+113.4% Critical Damage\n+70.5% Toxin\n+70.6% Heat', 'current')
   assert.match(roll.weapon, /Vectis/)

@@ -4,6 +4,7 @@ import path from 'node:path'
 import sharp from 'sharp'
 import { createWorker, PSM } from 'tesseract.js'
 import { prepareOcrPixels } from '../electron/services/ocr-image'
+import { closeNativeOcr } from '../electron/services/native-ocr'
 import { parseRivenOcr } from '../electron/services/riven-grader'
 import { preferReading } from '../shared/ocr-quality'
 import { rankTextPixelThemes } from '../electron/services/wfinfo-theme'
@@ -32,30 +33,42 @@ async function main() {
       const bgra = Buffer.from(data)
       for (let i = 0; i < bgra.length; i += 4) [bgra[i], bgra[i + 2]] = [bgra[i + 2], bgra[i]]
       const themes = rankTextPixelThemes(bgra, info.width, info.height)
-      const prepared = await prepareOcrPixels({ data, width: info.width, height: info.height }, {
+      let prepMs = 0
+      const prepare = async (opts: Parameters<typeof prepareOcrPixels>[1]) => {
+        const start = performance.now()
+        const result = await prepareOcrPixels({ data, width: info.width, height: info.height }, opts)
+        prepMs += performance.now() - start
+        return result
+      }
+      const debug = async (name: string, prepared: Buffer) => {
+        if (process.env.EW_REPLAY_DEBUG !== '1') return
+        await fs.writeFile(path.join(cachePath, `${name}.${prepared[0] === 0x50 ? 'pgm' : 'png'}`), prepared)
+      }
+      const { image: prepared, backend } = await prepare({
         mode: mode as 'relic' | 'riven', filtered: true, theme: themes[0], targetWidth: mode === 'riven' ? 1000 : info.width * 2,
       })
-      if (process.env.EW_REPLAY_DEBUG === '1') await fs.writeFile(path.join(cachePath, 'prepared.png'), prepared)
+      await debug('prepared', prepared)
       const { data: result } = await worker.recognize(prepared, {}, { text: true, blocks: false, hocr: false, tsv: false })
       let reading = { text: result.text, confidence: result.confidence }
       if (mode === 'relic' && reading.confidence < 65) for (const theme of themes.slice(1)) {
-        const alternate = await prepareOcrPixels({ data, width: info.width, height: info.height }, { mode: 'relic', filtered: true, theme, targetWidth: info.width * 2 })
+        const { image: alternate } = await prepare({ mode: 'relic', filtered: true, theme, targetWidth: info.width * 2 })
         const { data: next } = await worker.recognize(alternate, {}, { text: true, blocks: false, hocr: false, tsv: false })
         reading = preferReading(reading, { text: next.text, confidence: next.confidence })
         if (reading.confidence >= 65) break
       }
       if (mode === 'relic' && reading.confidence < 65) {
-        const alternate = await prepareOcrPixels({ data, width: info.width, height: info.height }, {
+        const { image: alternate } = await prepare({
           mode: 'relic', filtered: false, targetWidth: info.width * 2,
         })
-        if (process.env.EW_REPLAY_DEBUG === '1') await fs.writeFile(path.join(cachePath, 'unfiltered.png'), alternate)
+        await debug('unfiltered', alternate)
         const { data: next } = await worker.recognize(alternate, {}, { text: true, blocks: false, hocr: false, tsv: false })
         reading = preferReading(reading, { text: next.text, confidence: next.confidence })
       }
       const roll = mode === 'riven' ? parseRivenOcr(reading.text, 'current') : null
       console.log(JSON.stringify({ file: path.basename(file), durationMs: Math.round(performance.now() - start),
+        preparationMs: Number(prepMs.toFixed(1)), preparation: backend,
         confidence: reading.confidence, text: reading.text.trim(), weapon: roll?.weapon, stats: roll?.stats.map((s) => ({ name: s.name, value: s.value })) }))
     }
   } finally { await worker.terminate() }
 }
-main().catch((err) => { console.error(err); process.exitCode = 1 })
+main().catch((err) => { console.error(err); process.exitCode = 1 }).finally(closeNativeOcr)

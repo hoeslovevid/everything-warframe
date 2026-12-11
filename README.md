@@ -13,6 +13,7 @@ Companion + transparent overlay for Warframe on **Windows** and **Linux (Steam/P
 - Warframe in **Borderless Windowed** (exclusive fullscreen hides the overlay)
 - Linux: X11 is the most reliable for overlays; Wayland may need XWayland / portal screen capture
 - For development: Node.js 20+ recommended (18 may work for `npm start`)
+- For development builds: Rust stable with Cargo. On Windows, install the MSVC C++ build tools if Rust cannot find a linker.
 
 ## Download (users)
 
@@ -39,17 +40,20 @@ npm start
 
 The companion includes **Mission control** and a dedicated **Scan workspace** for relics and rivens. Open Scan workspace to adjust the game display and theme, calibrate capture areas, or start a timed scan. Scans started from the companion minimize it so its own UI cannot cover the game. In-game hotkeys still scan immediately.
 
-Recognition reads the primary region first, retries weak regions, and uses a wider sparse-text pass for riven captures with extra artwork. Relic text rows are separated from ducat icons and rarity bars. Uncertain item matches are rejected; incomplete riven readings withhold recommendations and market estimates. Match strength is a heuristic, not a measured accuracy probability.
+Recognition reads the primary region first and retries weak regions with a broader search or a different contrast filter. Rust isolates the text colors for both scanners and prepares relic name crops for Tesseract. Riven crops use the existing resampling to preserve fine digits and signs. Uncertain item matches are rejected, and incomplete riven readings withhold recommendations and market estimates. Match strength is a heuristic.
+
+The desktop shell and screen capture currently use Electron. The Rust OCR worker ships with the Windows and Linux builds. The previous image preparation path is available if the worker cannot start.
 
 ```bash
 npm test              # Recognition, parsing and scan-state regressions
+cargo test --locked --manifest-path native/ocr/Cargo.toml
 npm run typecheck     # Renderer and Electron types
-npm run build         # Renderer chunks and Electron bundles
+npm run build         # Rust OCR worker, renderer and Electron bundles
 npm run ocr:replay -- riven path/to/card-crop.png
 npm run ocr:replay -- relic path/to/reward-name-crop.png
 ```
 
-Offline replay runs the same pixel preparation and parser against saved crops, without capturing the desktop. It uses a local `eng.traineddata` when present or the normal Tesseract download/cache. Replay does not exercise native capture, screen permissions, overlay placement, or timing during live gameplay.
+Offline replay uses the same image preparation and parser on saved crops. Run `npm run build:ocr` first and check the `preparation` and `preparationMs` fields in the output. Set `EW_OCR_BACKEND=legacy` to replay the same inputs with the previous image preparation. Replay uses a local `eng.traineddata` when present or the normal Tesseract download/cache. It measures crop processing and recognition outside live gameplay.
 
 **Windows / OneDrive:** Prefer day-to-day dev outside OneDrive sync:
 

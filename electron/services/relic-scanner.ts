@@ -146,7 +146,13 @@ async function bestOcrForSlot(
     }
     const [raw] = await recognizeRewardNames([primary], theme, { unfiltered: true, multiline: true })
     const cleaned = cleanRelicOcr(raw || '')
-    if (scoreOcrCandidate(cleaned) > bestScore) best = cleaned
+    const score = scoreOcrCandidate(cleaned)
+    if (score > bestScore) { best = cleaned; bestScore = score }
+    if (bestScore < RELIC_CONFIDENT_MATCH) {
+      const [adaptive] = await recognizeRewardNames([primary], theme, { adaptive: true, multiline: true })
+      const candidate = cleanRelicOcr(adaptive || '')
+      if (scoreOcrCandidate(candidate) > bestScore) best = candidate
+    }
   }
   return best
 }

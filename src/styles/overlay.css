@@ -33,14 +33,15 @@
 /* Solid panels — backdrop-filter breaks Electron transparent windows on Windows.
    No continuous CSS animations while gaming (compositor cost). */
 .overlay-root .vl-panel {
-  background: var(--vl-panel-solid);
+  background: rgba(10, 14, 20, 0.94);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  border: 1px solid var(--vl-panel-border);
-  border-radius: var(--vl-radius);
-  box-shadow: var(--vl-elev-2), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 16px;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.42);
   animation: none;
   transition: none;
+  color: #eef3f8;
 }
 
 .overlay-root .vl-panel:hover {
@@ -53,10 +54,39 @@
   background: linear-gradient(90deg, var(--vl-accent), transparent 70%);
 }
 
+.overlay-root .vl-panel__header {
+  padding: 14px 16px 2px;
+}
+
 .overlay-root .vl-panel__title {
   font-family: var(--vl-font-body);
-  font-size: var(--vl-type-section);
-  letter-spacing: 0.08em;
+  font-size: 15px;
+  letter-spacing: -0.02em;
+  text-transform: none;
+  font-weight: 650;
+  color: #f7fafc;
+}
+
+.overlay-root .vl-panel__body {
+  padding: 8px 16px 16px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.overlay-root .mod-row {
+  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.overlay-root .mod-row__title,
+.overlay-root .relic-card__name {
+  font-size: 14px;
+  font-weight: 650;
+  color: #f7fafc;
+}
+
+.overlay-root .mod-row__value {
+  font-size: 15px;
 }
 
 .overlay-root .riven-card,
@@ -66,11 +96,11 @@
   background: var(--vl-panel-solid);
 }
 
-.overlay-root .reading-quality { font-size: 9px; margin: 5px 0; }
+.overlay-root .reading-quality { font-size: 12px; margin: 6px 0; color: #d5e0ea; }
 
-.overlay-root .vl-panel__subtitle,
-.overlay-root .vl-panel__body {
-  font-size: var(--vl-type-meta);
+.overlay-root .vl-panel__subtitle {
+  font-size: 13px;
+  color: #c5d0db;
 }
 
 .overlay-panel {
@@ -98,16 +128,16 @@
   position: fixed;
   left: 24px;
   top: 24px;
-  max-width: 320px;
-  padding: 14px 16px;
-  border-radius: var(--vl-radius);
-  background: var(--vl-panel-solid);
-  border: 1px solid var(--vl-panel-border);
-  color: var(--vl-frost);
-  font-size: var(--vl-type-meta);
+  max-width: 340px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: rgba(10, 14, 20, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f7fafc;
+  font-size: 14px;
   line-height: 1.45;
   pointer-events: none;
-  box-shadow: var(--vl-elev-2);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.42);
   animation: none;
 }
 
@@ -142,8 +172,8 @@
   font-family: var(--vl-font-body);
   font-size: 0.95rem;
   font-weight: 650;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   pointer-events: none;
   box-shadow: var(--vl-elev-2);
   animation: overlayCueIn 160ms ease-out both;
@@ -170,16 +200,16 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 12px;
+  padding: 8px 14px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(12, 14, 18, 0.9);
-  color: #f2f4f7;
+  background: rgba(10, 14, 20, 0.94);
+  color: #f7fafc;
   font: inherit;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 650;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   cursor: pointer;
 }
 

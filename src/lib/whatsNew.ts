@@ -455,6 +455,12 @@ WHATS_NEW['0.9.95'] = [
   'Faction damage multipliers keep the correct value and sign when OCR misses the multiplication symbol',
 ]
 
+WHATS_NEW['0.9.96'] = [
+  'Windows Rust desktop host (npm run desktop:preview) with physical-pixel capture and in-process OCR preparation',
+  'Clearer companion and overlay: larger type, sentence-case labels, and easier navigation',
+  'Mission control opens with scan, build, and squad steps',
+]
+
 export function getWhatsNewBullets(version: string): string[] {
   return WHATS_NEW[version] || [
     `Updated to ${version}`,

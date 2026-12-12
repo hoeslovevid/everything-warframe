@@ -215,7 +215,7 @@ export function OverlayApp() {
 
   const cue = toggleCue ? (
     <div className={`overlay-toggle-cue ${toggleCue === 'off' ? 'is-off' : ''}`}>
-      Overlay {toggleCue === 'on' ? 'ON' : 'OFF'}
+      Overlay {toggleCue === 'on' ? 'on' : 'off'}
     </div>
   ) : null
 

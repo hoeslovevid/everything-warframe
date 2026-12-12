@@ -35,25 +35,26 @@ html:not(.is-overlay)[data-theme='void'] {
 .companion-root::before { display: none; }
 .companion-content { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .companion-nav { flex-basis: 226px; width: 226px; padding: 26px 14px 16px; background: var(--vl-void-950); backdrop-filter: none; border-right: 1px solid var(--vl-panel-border); }
-.brand { font-size: 13px; line-height: 1.3; font-weight: 650; letter-spacing: -.01em; text-transform: none; }
+.brand { font-size: 14px; line-height: 1.25; font-weight: 650; letter-spacing: -.02em; text-transform: none; }
 .brand-lockup { gap: 10px; }
 .brand-mark { background: var(--vl-accent-soft); border-radius: 10px; border-color: var(--vl-panel-border); }
-.brand-sub { margin: 16px 4px 10px; font-size: 8px; letter-spacing: .13em; color: var(--vl-mist-dim); padding-bottom: 20px; }
-.nav-section { font-size: 10px; letter-spacing: .09em; margin-top: 22px; margin-bottom: 8px; }
-.nav-btn { font-size: 12px; padding: 10px 12px; border-radius: 7px; min-height: 36px; flex-shrink: 0; }
-.nav-btn.active { color: var(--vl-accent); }
-.nav-btn.active::before { left: -14px; width: 3px; }
+.brand-sub { margin: 14px 4px 8px; font-size: 12px; letter-spacing: 0; line-height: 1.4; text-transform: none; color: var(--vl-mist); padding-bottom: 16px; }
+.nav-section { font-size: 11px; letter-spacing: .04em; text-transform: none; margin-top: 18px; margin-bottom: 6px; color: var(--vl-mist); }
+.nav-btn { font-size: 13px; padding: 9px 12px; border-radius: 8px; min-height: 40px; flex-shrink: 0; }
+.nav-btn.active { color: var(--vl-frost); background: var(--vl-accent-soft); }
+.nav-btn.active::before { left: 0; top: 10px; bottom: 10px; width: 3px; }
 .nav-btn__icon { width: 15px; height: 15px; }
-.app-topbar { flex-shrink: 0; min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 12px 32px; border-bottom: 1px solid var(--vl-panel-border); }
-.app-breadcrumb { display: flex; align-items: center; gap: 14px; font-size: 12px; color: var(--vl-mist); white-space: nowrap; }
+.app-topbar { flex-shrink: 0; min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 12px 32px; border-bottom: 1px solid var(--vl-panel-border); background: color-mix(in srgb, var(--vl-void-950) 88%, transparent); }
+.app-breadcrumb { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--vl-mist); white-space: nowrap; }
 .app-breadcrumb span { color: var(--vl-mist-dim); }
-.app-breadcrumb strong { color: var(--vl-frost); font-weight: 500; }
-.app-topbar__actions { display: flex; align-items: center; gap: 18px; }
-.app-game-state { font-size: 11px; color: var(--vl-mist); display: flex; align-items: center; gap: 7px; white-space: nowrap; }
-.app-search { display: flex; align-items: center; gap: 28px; padding: 7px 10px; border: 1px solid var(--vl-panel-border); color: var(--vl-mist); background: var(--vl-void-850); border-radius: 6px; font-size: 11px; }
-.app-search kbd { font: 10px 'Cascadia Code', monospace; color: var(--vl-mist-dim); }
-.app-overlay-toggle { border: 1px solid var(--vl-panel-border); background: transparent; color: var(--vl-mist); border-radius: 6px; padding: 7px 10px; font-size: 11px; white-space: nowrap; }
-.app-overlay-toggle.is-on { color: var(--vl-accent); border-color: color-mix(in srgb, var(--vl-accent) 30%, var(--vl-panel-border)); background: var(--vl-accent-soft); }
+.app-breadcrumb strong { color: var(--vl-frost); font-weight: 600; }
+.app-topbar__actions { display: flex; align-items: center; gap: 10px; }
+.app-game-state { font-size: 12px; color: var(--vl-mist); display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.app-search { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-width: 220px; padding: 8px 12px; border: 1px solid var(--vl-panel-border); color: var(--vl-mist); background: var(--vl-void-850); border-radius: 999px; font-size: 13px; }
+.app-search:hover { border-color: color-mix(in srgb, var(--vl-accent) 45%, var(--vl-panel-border)); color: var(--vl-frost); }
+.app-search kbd { font: 11px 'Cascadia Code', monospace; color: var(--vl-mist); border: 1px solid var(--vl-panel-border); border-radius: 6px; padding: 1px 6px; }
+.app-overlay-toggle { border: 1px solid var(--vl-panel-border); background: var(--vl-void-850); color: var(--vl-frost); border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.app-overlay-toggle.is-on { color: var(--vl-void-950); border-color: var(--vl-accent); background: var(--vl-accent); }
 .companion-main { padding: 30px 32px 48px; animation: none; scroll-behavior: auto; }
 .companion-main > * { animation: none; }
 .companion-main > .page-header { max-width: none; margin-bottom: 26px; }
@@ -64,7 +65,11 @@ html:not(.is-overlay)[data-theme='void'] {
 .companion-main .vl-panel:hover { box-shadow: none; }
 .companion-main .vl-panel::before { display: none; }
 .companion-main .vl-panel__header { padding: 18px 20px 10px; }
-.companion-main .vl-panel__title { font-size: 13px; text-transform: none; letter-spacing: -.01em; font-weight: 600; color: var(--vl-frost); }
+.companion-main .vl-panel__title { font-size: 15px; text-transform: none; letter-spacing: -.02em; font-weight: 650; color: var(--vl-frost); }
+.companion-main .field label { font-size: 13px; font-weight: 600; color: var(--vl-frost); }
+.companion-main .field input,
+.companion-main .field select,
+.companion-main .field textarea { border-radius: 8px; background: var(--vl-void-900); }
 .companion-main .vl-panel__subtitle { color: var(--vl-mist); font-size: 11px; }
 .companion-main .vl-panel__body { padding: 8px 20px 20px; }
 .companion-main .riven-card, .companion-main .relic-card { background: var(--vl-surface); backdrop-filter: none; }
@@ -76,7 +81,7 @@ html:not(.is-overlay)[data-theme='void'] {
 .mission-shortcut { text-align: left; background: var(--vl-void-850); color: var(--vl-frost); border: 1px solid var(--vl-panel-border); border-radius: 12px; padding: 20px; transition: border-color 120ms; }
 .mission-shortcut:hover { border-color: var(--vl-accent); }
 .mission-shortcut.is-scan { border-color: color-mix(in srgb, var(--vl-accent) 35%, var(--vl-panel-border)); background: linear-gradient(120deg, var(--vl-accent-soft), transparent), var(--vl-void-850); }
-.mission-shortcut__index { display: block; color: var(--vl-mist); font: 9px 'Cascadia Code', monospace; letter-spacing: .08em; margin-bottom: 22px; }
+.mission-shortcut__index { display: block; color: var(--vl-mist); font-size: 12px; font-weight: 650; letter-spacing: 0; margin-bottom: 16px; }
 .mission-shortcut.is-scan .mission-shortcut__index { color: var(--vl-accent); }
 .mission-shortcut strong { display: flex; justify-content: space-between; gap: 8px; font-size: 15px; font-weight: 600; letter-spacing: -.02em; }
 .mission-shortcut strong span { color: var(--vl-mist); }

@@ -1,6 +1,6 @@
 {
   "name": "everything-warframe",
-  "version": "0.9.95",
+  "version": "0.9.96",
   "description": "Everything Warframe \u2014 overlay companion for Windows and Linux (Steam/Proton): worldstate, relics, rivens, foundry, inventory",
   "main": "dist-electron/main.cjs",
   "author": "Everything Warframe <hoeslovevid@users.noreply.github.com>",
@@ -15,6 +15,7 @@
   "scripts": {
     "dev": "vite",
     "dev:local": "powershell -ExecutionPolicy Bypass -File ./scripts/dev-local.ps1",
+    "desktop:preview": "node scripts/desktop-preview.mjs",
     "build": "npm run build:ocr && vite build && npm run build:electron",
     "build:ocr": "node scripts/build-ocr.mjs",
     "build:riven-prefs": "node scripts/build-riven-preferences.mjs",

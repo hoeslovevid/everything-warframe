@@ -156,7 +156,7 @@ export function GettingStarted({
       <div className="getting-started__header">
         <div>
           <h3 className="getting-started__title">
-            {requiredDone ? 'You’re ready' : 'First-run health gate'}
+            {requiredDone ? 'You’re ready' : 'Before you farm'}
           </h3>
           <p className="getting-started__sub">
             {allDone

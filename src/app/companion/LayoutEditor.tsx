@@ -35,6 +35,7 @@ const FALLBACK_DISPLAY: PrimaryDisplayInfo = {
 const ALL_MODULES = OVERLAY_MODULE_IDS
 
 type Props = {
+  availableModules?: readonly ModuleId[]
   settingsModules: Record<ModuleId, boolean>
   panelAnchors: Partial<Record<ModuleId, PanelAnchor>>
   opacity: number
@@ -48,12 +49,13 @@ type Props = {
   nightwaveDoneIds?: string[]
   interactionHotkey: string
   liveData: WorldstateSnapshot
-  ocrScanRegions: OcrScanRegions
+  ocrScanRegions?: OcrScanRegions
   onSaveAnchors: (anchors: Partial<Record<ModuleId, PanelAnchor>>) => void
-  onSaveOcrScanRegions: (regions: OcrScanRegions) => void
+  onSaveOcrScanRegions?: (regions: OcrScanRegions) => void
 }
 
 export function LayoutEditor({
+  availableModules = ALL_MODULES,
   settingsModules,
   panelAnchors,
   opacity,
@@ -67,7 +69,7 @@ export function LayoutEditor({
   nightwaveDoneIds = [],
   interactionHotkey,
   liveData,
-  ocrScanRegions,
+  ocrScanRegions = DEFAULT_OCR_SCAN_REGIONS,
   onSaveAnchors,
   onSaveOcrScanRegions,
 }: Props) {
@@ -79,6 +81,7 @@ export function LayoutEditor({
   const [anchors, setAnchors] = useState(panelAnchors)
   const [ocrRegions, setOcrRegions] = useState(ocrScanRegions)
   const [display, setDisplay] = useState<PrimaryDisplayInfo>(FALLBACK_DISPLAY)
+  const canEditOcr = Boolean(onSaveOcrScanRegions)
 
   useEffect(() => {
     setAnchors(panelAnchors)
@@ -90,14 +93,14 @@ export function LayoutEditor({
 
   // Defer OCR guides one frame so panel chrome paints first.
   useEffect(() => {
-    if (!editOcrAreas) {
+    if (!editOcrAreas || !canEditOcr) {
       setOcrGuidesReady(false)
       return
     }
     setOcrGuidesReady(false)
     const t = window.setTimeout(() => setOcrGuidesReady(true), 60)
     return () => window.clearTimeout(t)
-  }, [editOcrAreas])
+  }, [editOcrAreas, canEditOcr])
 
   useEffect(() => {
     let cancelled = false
@@ -150,9 +153,9 @@ export function LayoutEditor({
   }, [designW])
 
   const modules = useMemo(() => {
-    if (showAll) return ALL_MODULES
-    return ALL_MODULES.filter((id) => settingsModules[id])
-  }, [showAll, settingsModules])
+    if (showAll) return [...availableModules]
+    return availableModules.filter((id) => settingsModules[id])
+  }, [availableModules, showAll, settingsModules])
 
   const previewData = useMemo(() => buildPreviewWorldstate(liveData), [liveData])
 
@@ -167,7 +170,7 @@ export function LayoutEditor({
   const commitOcr = useCallback(
     (next: OcrScanRegions) => {
       setOcrRegions(next)
-      onSaveOcrScanRegions(next)
+      onSaveOcrScanRegions?.(next)
     },
     [onSaveOcrScanRegions],
   )
@@ -194,7 +197,7 @@ export function LayoutEditor({
       <header className="page-header">
         <h2 className="page-title">Layout</h2>
         <div className="page-title-rule" />
-        <p className="page-desc">
+        {canEditOcr ? <p className="page-desc">
           Arrange overlays on a mock of your Game/OCR monitor (
           <strong>
             {designW}×{designH}
@@ -204,7 +207,7 @@ export function LayoutEditor({
           OCR scan areas — drag or resize them so they cover the in-game Relic names / Riven cards.
           Presets and reset scale to this resolution. In-game, press{' '}
           <strong>{interactionHotkey}</strong> to unlock and drag during a popup.
-        </p>
+        </p> : <p className="page-desc">Arrange your panels on the preview. Their positions save to the live overlay.</p>}
       </header>
 
       <div className="toolbar" data-tour="layout-presets">
@@ -221,15 +224,15 @@ export function LayoutEditor({
         <button className="btn ghost" onClick={reset}>
           Reset panels
         </button>
-        <button className="btn ghost" onClick={resetOcr} disabled={!hasCustomOcr}>
+        {canEditOcr ? <button className="btn ghost" onClick={resetOcr} disabled={!hasCustomOcr}>
           Reset OCR areas
-        </button>
+        </button> : null}
         <span className="pill muted">
           Monitor {designW}×{designH}
           {display.scaleFactor !== 1 ? ` · ${display.scaleFactor}× DPI` : ''}
         </span>
         <span className="pill muted">Left or right drag · auto-saves</span>
-        {hasCustomOcr ? <span className="pill">Custom OCR</span> : null}
+        {canEditOcr && hasCustomOcr ? <span className="pill">Custom OCR</span> : null}
       </div>
 
       <div style={{ marginBottom: 14, maxWidth: 560, display: 'grid', gap: 10 }}>
@@ -239,12 +242,12 @@ export function LayoutEditor({
           checked={showAll}
           onChange={setShowAll}
         />
-        <ToggleRow
+        {canEditOcr ? <ToggleRow
           label="Edit OCR scan areas"
           description="Show Relic name-band and Riven card crops. Keep the Relic box thin over item names only (not the whole cards) — tall boxes are ignored for OCR."
           checked={editOcrAreas}
           onChange={setEditOcrAreas}
-        />
+        /> : null}
       </div>
 
       <div className="layout-preview-shell" ref={shellRef}>
@@ -287,7 +290,7 @@ export function LayoutEditor({
               ocrScanRegions={ocrRegions}
               onOcrScanRegionsChange={setOcrRegions}
               onOcrScanRegionsCommit={commitOcr}
-              dragHint="Drag panels or OCR boxes (positions save)"
+              dragHint={canEditOcr ? 'Drag panels or OCR boxes (positions save)' : 'Drag panels to position them'}
               hint={`Preview · ${designW}×${designH} OCR display · left or right mouse`}
               onAnchorsChange={setAnchors}
               onAnchorsCommit={commit}
@@ -296,13 +299,13 @@ export function LayoutEditor({
         </div>
       </div>
 
-      <p className="muted" style={{ marginTop: 8 }}>
+      {canEditOcr ? <p className="muted" style={{ marginTop: 8 }}>
         Canvas matches your Game/OCR monitor ({designW}×{designH}). Relic OCR crops the gold name
         band under reward cards; Riven OCR crops the two Cycle diamonds. Custom areas are stored as
         screen fractions so they scale if you change resolution. In-game: press{' '}
         <strong>{interactionHotkey}</strong> to unlock click-through, drag, then lock again — OCR
         guides also appear while panels are unlocked.
-      </p>
+      </p> : null}
     </>
   )
 }

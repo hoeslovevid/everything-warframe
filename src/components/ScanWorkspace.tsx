@@ -68,7 +68,7 @@ export function ScanWorkspace({ settings, displays, warmup, relic, riven, onUpda
   return (
     <div className="scan-workspace">
       <header className="scan-heading">
-        <div><div className="workspace-eyebrow">SCREEN RECOGNITION</div>
+        <div><div className="workspace-eyebrow">Screen recognition</div>
           <h2>Read the reward. Make the call.</h2>
           <p>Relic values and riven comparisons, right when you need them.</p>
         </div>

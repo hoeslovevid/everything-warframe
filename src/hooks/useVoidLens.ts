@@ -6,7 +6,7 @@ import {
   WorldstateSnapshot,
 } from '../../shared/types'
 
-const emptyWorldstate: WorldstateSnapshot = {
+export const emptyWorldstate: WorldstateSnapshot = {
   fetchedAt: '',
   error: null,
   stale: false,

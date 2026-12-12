@@ -42,7 +42,22 @@ The companion includes **Mission control** and a dedicated **Scan workspace** fo
 
 Recognition reads the primary region first and retries weak regions with a broader search or a different contrast filter. Rust isolates the text colors for both scanners and prepares relic name crops for Tesseract. Riven crops use the existing resampling to preserve fine digits and signs. Uncertain item matches are rejected, and incomplete riven readings withhold recommendations and market estimates. Match strength is a heuristic.
 
-The desktop shell and screen capture currently use Electron. The Rust OCR worker ships with the Windows and Linux builds. The previous image preparation path is available if the worker cannot start.
+The installed app uses Electron for the desktop shell and screen capture. The Rust OCR worker ships with the Windows and Linux builds. The previous image preparation path is available if the worker cannot start.
+
+### Windows Rust desktop
+
+`npm run desktop:preview` opens the full companion and overlay in a Rust process using the system WebView2 runtime. Capture is a physical-pixel screen crop, and the Rust OCR crate prepares that crop in-process. If `tesseract` is on `PATH`, the host also returns the recognized text. Settings, monitor selection, overlay visibility and click-through, panel layout, global shortcuts, and live worldstate run in this host. Preferences and the WebView2 profile stay under `%LOCALAPPDATA%\Everything Warframe Rust Preview`.
+
+Inventory sync, Market, LFG, and the release updater still run in the Electron build (`npm start`). `npm start` remains the Linux path.
+
+The desktop host requires x64 Windows, stable Rust with the MSVC toolchain, and the WebView2 runtime. The launch script checks for the x64 loader in the local Microsoft.Web.WebView2 NuGet package and Visual Studio. If it cannot find the loader, set `WEBVIEW2_LOADER_DLL` to the x64 `WebView2Loader.dll` from the [Microsoft WebView2 SDK](https://developer.microsoft.com/en-us/microsoft-edge/webview2/).
+
+```powershell
+npm run desktop:preview
+npm run desktop:preview -- --smoke
+```
+
+The smoke test starts both windows without showing them, checks settings synchronization and overlay locking, and passes a sample worldstate response through the Rust bridge. Rust requests worldstate data directly and the renderer uses the shared worldstate parser.
 
 ```bash
 npm test              # Recognition, parsing and scan-state regressions

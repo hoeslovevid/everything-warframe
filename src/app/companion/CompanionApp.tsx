@@ -1027,16 +1027,16 @@ export function CompanionApp() {
             {tab === 'dashboard' ? (
               <>
                 <header className="page-header">
-                  <div className="workspace-eyebrow">THE ORIGIN SYSTEM / LIVE</div>
+                  <div className="workspace-eyebrow">Live</div>
                   <h2 className="page-title">Ready for your next run.</h2>
                   <div className="page-title-rule" />
                   <p className="page-desc">Your rewards, your next build, and what’s happening now.</p>
                 </header>
 
                 <div className="mission-shortcuts">
-                  <button className="mission-shortcut is-scan" onClick={() => goTab('scan')}><span className="mission-shortcut__index">01 / RECOGNITION</span><strong>Scan your screen <span aria-hidden>↗</span></strong><small>Relic rewards & riven comparisons</small></button>
-                  <button className="mission-shortcut" onClick={() => goTab('foundry')}><span className="mission-shortcut__index">02 / PROGRESSION</span><strong>Plan your next build <span aria-hidden>↗</span></strong><small>Crafting trees & owned materials</small></button>
-                  <button className="mission-shortcut" onClick={() => goTab('lfg')}><span className="mission-shortcut__index">03 / SQUAD UP</span><strong>Find your squad <span aria-hidden>↗</span></strong><small>Fissures, radshares & more</small></button>
+                  <button className="mission-shortcut is-scan" onClick={() => goTab('scan')}><span className="mission-shortcut__index">Step 1</span><strong>Scan your screen <span aria-hidden>↗</span></strong><small>Relic rewards and riven comparisons</small></button>
+                  <button className="mission-shortcut" onClick={() => goTab('foundry')}><span className="mission-shortcut__index">Step 2</span><strong>Plan your next build <span aria-hidden>↗</span></strong><small>Crafting trees and owned materials</small></button>
+                  <button className="mission-shortcut" onClick={() => goTab('lfg')}><span className="mission-shortcut__index">Step 3</span><strong>Find your squad <span aria-hidden>↗</span></strong><small>Fissures, radshares, and more</small></button>
                 </div>
                 <GettingStarted
                   settings={settings}

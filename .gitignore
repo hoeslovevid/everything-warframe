@@ -3,6 +3,7 @@ dist
 dist-electron
 dist-native
 /native/ocr/target/
+/native/desktop/target/
 release
 release/**
 *.exe

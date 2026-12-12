@@ -86,8 +86,8 @@ html.is-overlay-dragging * {
   z-index: 30;
   pointer-events: none;
   font-size: 0.72rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--vl-mist-dim);
   background: rgba(5, 9, 13, 0.75);
   border: 1px solid rgba(127, 150, 166, 0.18);

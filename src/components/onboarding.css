@@ -20,11 +20,11 @@
 .getting-started__title {
   margin: 0;
   font-family: var(--vl-font-body);
-  font-size: var(--vl-type-section);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--vl-accent);
-  font-weight: 600;
+  font-size: 16px;
+  letter-spacing: -0.02em;
+  text-transform: none;
+  color: var(--vl-frost);
+  font-weight: 650;
 }
 
 .getting-started__sub {

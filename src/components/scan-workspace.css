@@ -1,4 +1,4 @@
-.workspace-eyebrow { font-size: 11px; letter-spacing: .16em; font-weight: 650; color: var(--vl-accent); margin-bottom: 10px; }
+.workspace-eyebrow { font-size: 13px; letter-spacing: 0; font-weight: 650; color: var(--vl-accent); margin-bottom: 8px; }
 .scan-heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin: 10px 0 28px; }
 .scan-heading h2 { font-size: clamp(24px, 2.8vw, 36px); letter-spacing: -.04em; line-height: 1.15; margin: 0 0 12px; font-weight: 650; }
 .scan-heading p { color: var(--vl-mist); margin: 0; }

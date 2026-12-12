@@ -1,0 +1,62 @@
+.companion-root.rust-companion {
+  padding: 26px clamp(16px, 3vw, 42px);
+  overflow: auto;
+  gap: 18px;
+}
+
+.rust-companion__heading,
+.rust-companion__buttons,
+.rust-companion__controls,
+.rust-companion__modules {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+
+.rust-companion__heading {
+  justify-content: space-between;
+}
+
+.rust-companion__heading h1 {
+  margin: 0 0 6px;
+  font: 650 1.8rem var(--vl-font-display);
+}
+
+.rust-companion p {
+  margin: 0;
+  color: var(--vl-mist);
+}
+
+.rust-companion select {
+  padding: 7px;
+  color: var(--vl-frost);
+  background: var(--vl-panel-solid);
+  border: 1px solid var(--vl-panel-border);
+  border-radius: var(--vl-radius);
+}
+
+.rust-companion__modules {
+  min-width: 0;
+  margin: 0;
+  padding: 10px 14px 14px;
+  border: 1px solid var(--vl-panel-border);
+}
+
+.rust-companion__modules label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.rust-overlay-lock {
+  position: fixed;
+  top: 14px;
+  right: 16px;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+  color: var(--vl-frost);
+}

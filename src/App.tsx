@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react'
+import { connectRustWindow, isRustDesktop } from './lib/rustDesktop'
 const CompanionApp = lazy(() => import('./app/companion/CompanionApp').then((m) => ({ default: m.CompanionApp })))
 const OverlayApp = lazy(() => import('./app/overlay/OverlayApp').then((m) => ({ default: m.OverlayApp })))
 
@@ -20,5 +21,16 @@ export default function App() {
     console.info(`[Everything Warframe] renderer mode=${mode} url=${window.location.href}`)
   }, [mode])
 
-  return <Suspense fallback={null}>{mode === 'overlay' ? <OverlayApp /> : <CompanionApp />}</Suspense>
+  useEffect(() => {
+    if (!isRustDesktop()) return
+    return connectRustWindow(mode === 'companion', () => {
+      void window.voidlens?.refreshWorldstate()
+    })
+  }, [mode])
+
+  return (
+    <Suspense fallback={null}>
+      {mode === 'overlay' ? <OverlayApp /> : <CompanionApp />}
+    </Suspense>
+  )
 }

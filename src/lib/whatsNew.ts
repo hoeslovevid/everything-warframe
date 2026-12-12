@@ -449,6 +449,12 @@ WHATS_NEW['0.9.94'] = [
   'Dismissed scans stay dismissed, with shared subscriptions and lower background OCR overhead',
 ]
 
+WHATS_NEW['0.9.95'] = [
+  'Faster relic and riven OCR with Rust-based image preparation',
+  'Riven scans recover more stat lines when the cards sit lower in the capture',
+  'Faction damage multipliers keep the correct value and sign when OCR misses the multiplication symbol',
+]
+
 export function getWhatsNewBullets(version: string): string[] {
   return WHATS_NEW[version] || [
     `Updated to ${version}`,
